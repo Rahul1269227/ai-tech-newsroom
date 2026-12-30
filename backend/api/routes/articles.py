@@ -7,6 +7,7 @@ from typing import List, Optional
 from datetime import datetime
 import uuid
 
+from api.security import is_admin
 from database import get_db
 from models import Article, ArticleStatus, ArticleCategory
 from pydantic import BaseModel
@@ -44,24 +45,25 @@ class ArticleDetail(ArticleResponse):
 
 @router.get("/", response_model=List[ArticleResponse])
 async def list_articles(
-    status: Optional[ArticleStatus] = None,
+    status: ArticleStatus = ArticleStatus.PUBLISHED,
     category: Optional[ArticleCategory] = None,
     limit: int = Query(20, le=100),
     offset: int = 0,
     db: Session = Depends(get_db),
+    admin: bool = Depends(is_admin),
 ):
     """
     List articles with optional filtering
 
-    - **status**: Filter by article status
+    - **status**: Published by default; any other status needs the API key
     - **category**: Filter by category
     - **limit**: Maximum number of results (max 100)
     - **offset**: Pagination offset
     """
-    query = db.query(Article)
+    if status != ArticleStatus.PUBLISHED and not admin:
+        raise HTTPException(status_code=401, detail="API key required")
 
-    if status:
-        query = query.filter(Article.status == status)
+    query = db.query(Article).filter(Article.status == status)
     if category:
         query = query.filter(Article.category == category)
 
@@ -73,26 +75,36 @@ async def list_articles(
 
 
 @router.get("/{article_id}", response_model=ArticleDetail)
-async def get_article(article_id: uuid.UUID, db: Session = Depends(get_db)):
+async def get_article(
+    article_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    admin: bool = Depends(is_admin),
+):
     """
     Get article by ID
     """
     article = db.query(Article).filter(Article.id == article_id).first()
 
-    if not article:
+    # Unpublished articles look missing without the API key
+    if not article or (article.status != ArticleStatus.PUBLISHED and not admin):
         raise HTTPException(status_code=404, detail="Article not found")
 
     return article
 
 
 @router.get("/slug/{slug}", response_model=ArticleDetail)
-async def get_article_by_slug(slug: str, db: Session = Depends(get_db)):
+async def get_article_by_slug(
+    slug: str,
+    db: Session = Depends(get_db),
+    admin: bool = Depends(is_admin),
+):
     """
     Get article by slug
     """
     article = db.query(Article).filter(Article.slug == slug).first()
 
-    if not article:
+    # Unpublished articles look missing without the API key
+    if not article or (article.status != ArticleStatus.PUBLISHED and not admin):
         raise HTTPException(status_code=404, detail="Article not found")
 
     return article

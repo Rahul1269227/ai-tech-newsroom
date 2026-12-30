@@ -59,8 +59,8 @@ curl http://localhost:8000/api/health/db
 # Get articles (will be empty initially)
 curl http://localhost:8000/api/articles/
 
-# Trigger search agent
-curl -X POST http://localhost:8000/api/agents/search \
+# Trigger search agent (uses the ADMIN_API_KEY value from .env)
+curl -X POST http://localhost:8000/api/agents/search -H "X-API-Key: $ADMIN_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"category": "AI"}'
 ```
@@ -84,10 +84,10 @@ cp ~/my-article-2.md backend/training/style_samples/
 
 ```bash
 # Trigger the complete workflow
-curl -X POST http://localhost:8000/api/agents/workflow/daily
+curl -X POST http://localhost:8000/api/agents/workflow/daily -H "X-API-Key: $ADMIN_API_KEY"
 
 # Check workflow status
-curl http://localhost:8000/api/agents/stats
+curl http://localhost:8000/api/agents/stats -H "X-API-Key: $ADMIN_API_KEY"
 ```
 
 ## Development Mode (Without Docker)

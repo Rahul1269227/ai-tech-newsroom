@@ -91,7 +91,7 @@ docker-compose down
 Services will be available at:
 - **Frontend**: http://localhost:3000
 - **Backend API**: http://localhost:8000
-- **API Docs**: http://localhost:8000/docs
+- **API Docs**: http://localhost:8000/docs (only with `DEBUG=true`)
 - **PostgreSQL**: localhost:5432
 - **Redis**: localhost:6379
 - **Weaviate**: http://localhost:8080
@@ -133,7 +133,7 @@ npm run dev
 
 - Run the full stack with Docker for the fastest local evaluation
 - Open the frontend at `http://localhost:3000`
-- Open the backend docs at `http://localhost:8000/docs`
+- Open the backend docs at `http://localhost:8000/docs` (needs `DEBUG=true` in `.env`)
 - Review the agent pipeline and deployment notes in the docs files
 
 ## 📁 Project Structure
@@ -164,15 +164,21 @@ ai-tech-newsroom/
 └── docs/                        # Documentation
 ```
 
+## 🔐 Private actions
+
+Everything under `/api/agents` and any unpublished article needs the `ADMIN_API_KEY` value from `.env`,
+sent as an `X-API-Key` header. Until you set it (`openssl rand -hex 32`), agent actions stay off.
+Visitors without the key only see published articles.
+
 ## 🤖 Multi-Agent Workflow
 
 ### Daily Content Generation
 
 The system runs a daily workflow that automatically generates and publishes tech articles:
 
-```python
+```bash
 # Trigger manually via API
-POST http://localhost:8000/api/agents/workflow/daily
+curl -X POST http://localhost:8000/api/agents/workflow/daily -H "X-API-Key: $ADMIN_API_KEY"
 ```
 
 ### Agent Pipeline
@@ -299,11 +305,14 @@ alembic revision --autogenerate -m "description"
 Set up cron job to run daily content generation:
 
 ```bash
+# Save the key once, in a file only you can read
+(umask 077; echo "X-API-Key: YOUR_ADMIN_API_KEY" > ~/.newsroom-key-header)
+
 # Edit crontab
 crontab -e
 
 # Add daily workflow at 6 AM
-0 6 * * * curl -X POST http://localhost:8000/api/agents/workflow/daily
+0 6 * * * curl -X POST http://localhost:8000/api/agents/workflow/daily -H @$HOME/.newsroom-key-header
 ```
 
 ### GitHub Actions

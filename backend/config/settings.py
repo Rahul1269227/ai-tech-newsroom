@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     HOST: str = "0.0.0.0"
     PORT: int = 8000
 
+    # Key for private actions (agents, unpublished articles). Off when unset.
+    ADMIN_API_KEY: Optional[str] = None
+
     # Database
     DATABASE_URL: str
     DATABASE_POOL_SIZE: int = 20

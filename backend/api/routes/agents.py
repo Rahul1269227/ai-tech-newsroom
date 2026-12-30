@@ -1,6 +1,10 @@
 """
 Agent control endpoints
 """
+import asyncio
+import threading
+import uuid
+
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 from pydantic import BaseModel
 from typing import Optional, List
@@ -10,6 +14,9 @@ from agents import orchestrator, search_agent, writer_agent
 from models import ArticleCategory
 
 router = APIRouter()
+
+# Only one daily workflow at a time (per server process)
+_workflow_lock = threading.Lock()
 
 
 # Request/Response models
@@ -75,7 +82,7 @@ async def trigger_writer_agent(
 
 
 @router.post("/workflow/daily", response_model=AgentResponse)
-async def trigger_daily_workflow(background_tasks: BackgroundTasks):
+async def trigger_daily_workflow():
     """
     Trigger the complete daily content generation workflow
 
@@ -88,19 +95,26 @@ async def trigger_daily_workflow(background_tasks: BackgroundTasks):
     6. Reviewer Agent - Quality check
     7. Publisher Agent - Publish approved articles
     """
-    import uuid
-    import asyncio
+    if not _workflow_lock.acquire(blocking=False):
+        raise HTTPException(status_code=409, detail="A daily workflow is already running")
 
     job_id = str(uuid.uuid4())
 
-    # Run workflow in background (wrap async function for background task)
     def run_workflow_sync():
-        asyncio.run(orchestrator.run_daily_workflow(
-            categories=None,  # All categories
-            article_count=5,  # Generate 5 articles
-        ))
+        try:
+            asyncio.run(orchestrator.run_daily_workflow(
+                categories=None,  # All categories
+                article_count=5,  # Generate 5 articles
+            ))
+        finally:
+            _workflow_lock.release()
 
-    background_tasks.add_task(run_workflow_sync)
+    # A thread, so the lock is always released even if the client disconnects
+    try:
+        threading.Thread(target=run_workflow_sync, daemon=True).start()
+    except RuntimeError:
+        _workflow_lock.release()
+        raise
 
     return {
         "status": "started",

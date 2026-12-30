@@ -1,7 +1,7 @@
 """
 FastAPI main application
 """
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 import sentry_sdk
@@ -9,6 +9,7 @@ import sentry_sdk
 from config.settings import settings
 from database import init_db
 from api.routes import health, articles, agents
+from api.security import require_admin
 
 
 @asynccontextmanager
@@ -45,6 +46,10 @@ app = FastAPI(
     version=settings.APP_VERSION,
     description="AI-powered tech newsroom with multi-agent content generation",
     lifespan=lifespan,
+    # API docs are for development only
+    docs_url="/docs" if settings.DEBUG else None,
+    redoc_url="/redoc" if settings.DEBUG else None,
+    openapi_url="/openapi.json" if settings.DEBUG else None,
 )
 
 # CORS middleware
@@ -63,7 +68,12 @@ app.add_middleware(
 # Include routers
 app.include_router(health.router, prefix="/api", tags=["Health"])
 app.include_router(articles.router, prefix="/api/articles", tags=["Articles"])
-app.include_router(agents.router, prefix="/api/agents", tags=["Agents"])
+app.include_router(
+    agents.router,
+    prefix="/api/agents",
+    tags=["Agents"],
+    dependencies=[Depends(require_admin)],
+)
 
 
 @app.get("/")
@@ -73,7 +83,7 @@ async def root():
         "name": settings.APP_NAME,
         "version": settings.APP_VERSION,
         "status": "running",
-        "docs": "/docs",
+        "docs": app.docs_url,
     }
 
 
