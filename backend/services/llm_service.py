@@ -2,7 +2,7 @@
 LLM Service using Azure OpenAI
 """
 from langchain_openai import AzureChatOpenAI
-from langchain.schema import HumanMessage, SystemMessage
+from langchain_core.messages import HumanMessage, SystemMessage
 from typing import List, Dict, Any, Optional
 import json
 from config.settings import settings
